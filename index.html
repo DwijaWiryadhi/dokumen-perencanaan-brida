@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dokumen Perencanaan BRIDA Badung</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f4f4f4;
+        }
+        .container {
+            max-width: 800px;
+            margin: auto;
+            background: white;
+            padding: 20px;
+            box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);
+            border-radius: 8px;
+        }
+        h1 {
+            color: #4285f4;
+            border-bottom: 2px solid #eee;
+            padding-bottom: 10px;
+        }
+        .upload-section, .list-section {
+            margin-bottom: 20px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+        .file-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px dashed #eee;
+        }
+        .file-item:last-child {
+            border-bottom: none;
+        }
+        .file-info {
+            flex-grow: 1;
+        }
+        .file-actions button {
+            margin-left: 10px;
+            padding: 5px 10px;
+            cursor: pointer;
+            border: none;
+            border-radius: 4px;
+        }
+        .download-btn { background-color: #4285f4; color: white; }
+        .delete-btn { background-color: #db4437; color: white; }
+        #fileList p {
+            font-style: italic;
+            color: #666;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Dokumen Perencanaan BRIDA Badung</h1>
+
+        <div class="upload-section">
+            <h2>Unggah Dokumen Baru</h2>
+            <input type="file" id="fileInput" accept=".pdf,.doc,.docx,.txt">
+            <button onclick="uploadDocument()">Simpan Dokumen</button>
+            <p style="color: red; font-size: 0.9em;">*Peringatan: Kapasitas penyimpanan sangat terbatas (browser LocalStorage).</p>
+        </div>
+
+        <div class="list-section">
+            <h2>Daftar Dokumen</h2>
+            <div id="fileList">
+                <p>Belum ada dokumen yang disimpan.</p>
+            </div>
+            <button onclick="clearAllDocuments()" class="delete-btn" style="margin-top: 15px;">Hapus Semua Dokumen</button>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'localDocuments';
+        const fileListContainer = document.getElementById('fileList');
+
+        // FUNGSI UTAMA: MENGUNGGAH DAN MENYIMPAN FILE
+        function uploadDocument() {
+            const fileInput = document.getElementById('fileInput');
+            const file = fileInput.files[0];
+
+            if (!file) {
+                alert('Pilih dokumen yang akan diunggah.');
+                return;
+            }
+
+            // Batasan ukuran file sederhana (misalnya 1MB = 1048576 bytes)
+            const MAX_SIZE = 1 * 1024 * 1024; 
+            if (file.size > MAX_SIZE) {
+                alert('Dokumen terlalu besar. Maksimal 1MB untuk demo ini.');
+                return;
+            }
+
+            const reader = new FileReader();
+
+            // Membaca konten file sebagai Data URL (Base64)
+            reader.onload = function(e) {
+                const fileData = {
+                    id: Date.now(), // ID unik menggunakan timestamp
+                    name: file.name,
+                    type: file.type,
+                    size: file.size,
+                    base64: e.target.result // Konten file dalam Base64
+                };
+
+                saveDocumentToLocalStorage(fileData);
+                fileInput.value = ''; // Reset input
+                renderFileList();
+                alert(`Dokumen "${file.name}" berhasil disimpan secara lokal.`);
+            };
+
+            reader.readAsDataURL(file);
+        }
+
+        // FUNGSI: MENYIMPAN DATA FILE KE LOCALSTORAGE
+        function saveDocumentToLocalStorage(newFile) {
+            let files = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            files.push(newFile);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(files));
+        }
+
+        // FUNGSI: MENAMPILKAN DAFTAR FILE
+        function renderFileList() {
+            const files = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            fileListContainer.innerHTML = '';
+
+            if (files.length === 0) {
+                fileListContainer.innerHTML = '<p>Belum ada dokumen yang disimpan.</p>';
+                return;
+            }
+
+            files.forEach(file => {
+                const item = document.createElement('div');
+                item.className = 'file-item';
+                item.innerHTML = `
+                    <div class="file-info">
+                        <strong>${file.name}</strong> 
+                        <span style="color: #666; font-size: 0.8em;">(${formatBytes(file.size)})</span>
+                    </div>
+                    <div class="file-actions">
+                        <button class="download-btn" onclick="downloadDocument(${file.id})">Unduh</button>
+                        <button class="delete-btn" onclick="deleteDocument(${file.id})">Hapus</button>
+                    </div>
+                `;
+                fileListContainer.appendChild(item);
+            });
+        }
+
+        // FUNGSI: MENGUNDUH FILE DARI BASE64
+        function downloadDocument(id) {
+            const files = JSON.parse(localStorage.getItem(STORAGE_KEY));
+            const file = files.find(f => f.id === id);
+
+            if (file) {
+                // Membuat elemen link download sementara
+                const link = document.createElement('a');
+                link.href = file.base64; // Data URL Base64
+                link.download = file.name;
+                
+                // Memicu klik untuk memulai download
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+            }
+        }
+
+        // FUNGSI: MENGHAPUS SATU DOKUMEN
+        function deleteDocument(id) {
+            if (!confirm('Anda yakin ingin menghapus dokumen ini?')) {
+                return;
+            }
+            let files = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            files = files.filter(f => f.id !== id);
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(files));
+            renderFileList();
+        }
+
+        // FUNGSI: MENGHAPUS SEMUA DOKUMEN
+        function clearAllDocuments() {
+             if (!confirm('PERINGATAN! Ini akan menghapus SEMUA dokumen yang disimpan di browser Anda. Lanjutkan?')) {
+                return;
+            }
+            localStorage.removeItem(STORAGE_KEY);
+            renderFileList();
+            alert('Semua dokumen telah dihapus.');
+        }
+
+        // FUNGSI BANTUAN: FORMAT UKURAN FILE
+        function formatBytes(bytes, decimals = 2) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const dm = decimals < 0 ? 0 : decimals;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(dm)) + ' ' + sizes[i];
+        }
+
+        // Muat daftar file saat halaman dimuat
+        window.onload = renderFileList;
+    </script>
+
+</body>
+</html>
